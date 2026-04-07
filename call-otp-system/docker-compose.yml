@@ -8,7 +8,7 @@ services:
     env_file:
       - .env
     volumes:
-      - ./backend:/app
+      - ./backend:/app  # hot reload for backend
     restart: always
     depends_on:
       db:
@@ -18,6 +18,10 @@ services:
 
   frontend:
     build: ./frontend
+    command: npm run dev   # run Next.js in dev mode for hot reload
+    volumes:
+      - ./frontend:/app    # mount local code
+      - /app/node_modules  # keep node_modules from container
     ports:
       - "3000:3000"
     env_file:

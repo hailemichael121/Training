@@ -25,7 +25,7 @@ type OTP struct {
 var db *sql.DB
 
 func main() {
-	var err error
+	rand.Seed(time.Now().UnixNano()) // seed for OTP randomness
 
 	// Load environment variables
 	dbHost := getEnv("DB_HOST", "db")
@@ -40,19 +40,16 @@ func main() {
 		dbHost, dbPort, dbUser, dbPassword, dbName,
 	)
 
+	var err error
 	db, err = sql.Open("postgres", connStr)
 	if err != nil {
 		log.Fatal("DB connection failed:", err)
 	}
 	defer db.Close()
 
-	// Wait for DB to be ready
 	waitForDB(15, 2*time.Second)
-
-	// Create table if not exists
 	createTable()
 
-	// Setup router
 	r := mux.NewRouter()
 	r.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("Hello from Go backend 🚀"))
@@ -64,7 +61,6 @@ func main() {
 	log.Fatal(http.ListenAndServe(":"+port, r))
 }
 
-// Helper to get env with fallback
 func getEnv(key, fallback string) string {
 	val := os.Getenv(key)
 	if val == "" {
@@ -73,14 +69,12 @@ func getEnv(key, fallback string) string {
 	return val
 }
 
-// Wait until DB is ready
 func waitForDB(retries int, delay time.Duration) {
 	for i := 0; i < retries; i++ {
-		err := db.Ping()
-		if err == nil {
+		if err := db.Ping(); err == nil {
 			return
 		}
-		log.Printf("Waiting for DB... attempt %d: %v", i+1, err)
+		log.Printf("Waiting for DB... attempt %d", i+1)
 		time.Sleep(delay)
 	}
 	log.Fatal("DB is not ready after multiple attempts")
@@ -95,8 +89,7 @@ func createTable() {
 		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 		expires_at TIMESTAMP NOT NULL
 	)`
-	_, err := db.Exec(query)
-	if err != nil {
+	if _, err := db.Exec(query); err != nil {
 		log.Fatal("Failed to create table:", err)
 	}
 }
@@ -113,14 +106,8 @@ func generateOTP(w http.ResponseWriter, r *http.Request) {
 	code := fmt.Sprintf("%06d", rand.Intn(1000000))
 	expiresAt := time.Now().Add(5 * time.Minute)
 
-	_, err := db.Exec("DELETE FROM otps WHERE phone = $1", req.Phone)
-	if err != nil {
-		http.Error(w, "Failed to clear existing OTPs", http.StatusInternalServerError)
-		return
-	}
-
-	_, err = db.Exec("INSERT INTO otps (phone, code, expires_at) VALUES ($1, $2, $3)", req.Phone, code, expiresAt)
-	if err != nil {
+	db.Exec("DELETE FROM otps WHERE phone=$1", req.Phone)
+	if _, err := db.Exec("INSERT INTO otps (phone, code, expires_at) VALUES ($1,$2,$3)", req.Phone, code, expiresAt); err != nil {
 		http.Error(w, "Failed to generate OTP", http.StatusInternalServerError)
 		return
 	}
@@ -164,5 +151,5 @@ func verifyOTP(w http.ResponseWriter, r *http.Request) {
 
 func sendCall(phone, code string) {
 	fmt.Println("Calling", phone, "with OTP:", code)
-	// TODO: integrate SignalWire API
+	// TODO: integrate SignalWire API or Twilio
 }
