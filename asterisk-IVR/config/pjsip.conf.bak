@@ -1,0 +1,69 @@
+[global]
+debug = no
+
+[transport-udp]
+type = transport
+protocol = udp
+bind = 0.0.0.0:5060
+
+[100]
+type = endpoint
+context = default
+disallow = all
+allow = ulaw
+allow = alaw
+aors = 100
+auth = 100-auth
+
+[100]
+type = aor
+max_contacts = 1
+
+[100-auth]
+type = auth
+auth_type = userpass
+password = password123
+username = 100
+
+[200]
+type = endpoint
+context = default
+disallow = all
+allow = ulaw
+allow = alaw
+aors = 200
+auth = 200-auth
+
+[200]
+type = aor
+max_contacts = 1
+
+[200-auth]
+type = auth
+auth_type = userpass
+password = password123
+username = 200
+
+[guest]
+type = endpoint
+context = default
+allow = !all,ulaw,alaw
+direct_media = no
+allow_unauthenticated_options = yes
+
+[guest]
+type = aor
+max_contacts = 1
+remove_existing = yes
+
+[guest]
+type = endpoint
+context = default
+allow = !all,ulaw,alaw
+direct_media = no
+allow_unauthenticated_options = yes
+
+[guest]
+type = aor
+max_contacts = 1
+remove_existing = yes

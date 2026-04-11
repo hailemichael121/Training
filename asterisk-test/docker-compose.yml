@@ -1,0 +1,14 @@
+version: '3.8'
+services:
+  asterisk:
+    image: mlan/asterisk:latest
+    container_name: asterisk-test
+    ports:
+      - "5060:5060/udp"
+      - "8088:8088"
+      - "5038:5038"
+    environment:
+      - SIP_NAT=force_rport,comedia
+      - SIP_EXTERN_ADDR=127.0.0.1
+    volumes:
+      - ./conf:/etc/asterisk

@@ -1,0 +1,24 @@
+version: '3.8'
+services:
+  asterisk:
+    image: andrius/asterisk:latest
+    container_name: asterisk-lab
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "10000-10100:10000-10100/udp"
+      - "8089:8088"  # Changed to 8089
+      - "5039:5038"  # Changed to 5039
+    volumes:
+      - ./config:/etc/asterisk
+      - ./sounds:/var/lib/asterisk/sounds
+    environment:
+      - ASTERISK_USER=asterisk
+      - ASTERISK_GROUP=asterisk
+    command: >
+      sh -c "
+      mkdir -p /var/run/asterisk /var/spool/asterisk /var/log/asterisk &&
+      chown -R asterisk:asterisk /var/run/asterisk /var/spool/asterisk /var/log/asterisk &&
+      asterisk -f
+      "
+    restart: unless-stopped

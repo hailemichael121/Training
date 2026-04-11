@@ -1,0 +1,18 @@
+version: '3.8'
+services:
+  freeswitch:
+    image: safarov/freeswitch:latest
+    container_name: freeswitch-lab
+    ports:
+      - "5061:5061/udp"
+      - "5061:5061/tcp"
+      - "5080:5080/udp"
+      - "5080:5080/tcp"
+      - "8021:8021"  # ESL
+      - "16384-32768:16384-32768/udp"
+    volumes:
+      - ./config:/etc/freeswitch
+    environment:
+      - SOUND_RATES=8000:16000
+      - SOUND_TYPES=music:en-us-callie
+    restart: unless-stopped

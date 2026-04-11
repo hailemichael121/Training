@@ -1,0 +1,135 @@
+### ============================================
+### ASTERISK & TELECOM ENGINE TEST SUITE
+### ============================================
+
+# Variables for easy switching
+@asterisk_url = http://localhost:8089/ari
+@backend_url = http://localhost:8081
+@ari_user = admin
+@ari_pass = asterisk123
+
+### --------------------------------------------
+### 1. CHECK ASTERISK STATUS
+### --------------------------------------------
+
+### Check Asterisk Version (via CLI)
+# @name asterisk_version
+GET {{asterisk_url}}/asterisk/info
+Authorization: Basic {{ari_user}} {{ari_pass}}
+
+### Check ARI Applications
+# @name ari_applications
+GET {{asterisk_url}}/applications
+Authorization: Basic {{ari_user}} {{ari_pass}}
+
+### Check PJSIP Endpoints (via ARI)
+# @name pjsip_endpoints
+GET {{asterisk_url}}/endpoints/PJSIP
+Authorization: Basic {{ari_user}} {{ari_pass}}
+
+### --------------------------------------------
+### 2. CHECK BACKEND STATUS
+### --------------------------------------------
+
+### Backend Health Check
+# @name backend_health
+GET {{backend_url}}/health
+
+### Backend System Info
+# @name backend_system_info
+GET {{backend_url}}/system/info
+
+### Backend Active Calls
+# @name backend_calls
+GET {{backend_url}}/calls
+
+### --------------------------------------------
+### 3. CREATE A TEST CALL VIA BACKEND API
+### --------------------------------------------
+
+### Create Call (Simulated via Backend)
+# @name create_call
+POST {{backend_url}}/calls
+Content-Type: application/json
+
+{
+    "flow_id": "ivr_main",
+    "from": "test_caller",
+    "to": "100",
+    "context": {
+        "test_mode": true,
+        "source": "rest_client"
+    }
+}
+
+### --------------------------------------------
+### 4. ASTERISK CHANNEL OPERATIONS
+### --------------------------------------------
+
+### List Active Channels
+# @name active_channels
+GET {{asterisk_url}}/channels
+Authorization: Basic {{ari_user}} {{ari_pass}}
+
+### --------------------------------------------
+### 5. ENDPOINT DETAILS
+### --------------------------------------------
+
+### Get Specific Endpoint (if exists)
+# @name endpoint_100
+GET {{asterisk_url}}/endpoints/PJSIP/100
+Authorization: Basic {{ari_user}} {{ari_pass}}
+
+### --------------------------------------------
+### 6. MONITORING
+### --------------------------------------------
+
+### Get Asterisk Status
+# @name asterisk_status
+GET {{asterisk_url}}/asterisk/variable?variable=ASTVERSION
+Authorization: Basic {{ari_user}} {{ari_pass}}
+
+### --------------------------------------------
+### 7. TEST FLOWS
+### --------------------------------------------
+
+### List Available Flows in Backend
+# @name list_flows
+GET {{backend_url}}/flows
+
+### Create OTP Call
+# @name create_otp_call
+POST {{backend_url}}/generate-otp
+Content-Type: application/json
+
+{
+    "phone": "+251911223344"
+}
+
+### Verify OTP
+# @name verify_otp
+POST {{backend_url}}/verify-otp
+Content-Type: application/json
+
+{
+    "phone": "+251911223344",
+    "code": "123456"
+}
+
+### ============================================
+### SIP TEST COMMANDS (Run in terminal)
+### ============================================
+
+# Test 1: SIP Options Ping
+# sip-options -t udp -u 100 localhost:5060
+
+# Test 2: SIPp Unauthenticated Call (to guest endpoint)
+# sipp -sn uac 127.0.0.1:5060 -m 1 -s 100 -aa
+
+# Test 3: SIPp Authenticated Call
+# sipp -sf sipp_auth.xml 127.0.0.1:5060 -s 100 -m 1 -aa -auth_uri sip:127.0.0.1:5060 -auth_username 100 -auth_password password123
+
+# Test 4: Call to ARI extension (300)
+# sipp -sn uac 127.0.0.1:5060 -m 1 -s 300 -aa
+
+### ============================================
