@@ -1,4 +1,4 @@
-module telecom-engine
+module asterix-call-training-lab
 
 go 1.21
 
