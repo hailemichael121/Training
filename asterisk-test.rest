@@ -1,135 +1,444 @@
 ### ============================================
-### ASTERISK & TELECOM ENGINE TEST SUITE
+### ASTERISK & TELECOM ENGINE - COMPLETE TEST SUITE
 ### ============================================
 
-# Variables for easy switching
+# Variables
 @asterisk_url = http://localhost:8089/ari
 @backend_url = http://localhost:8081
 @ari_user = admin
 @ari_pass = asterisk123
 
-### --------------------------------------------
-### 1. CHECK ASTERISK STATUS
-### --------------------------------------------
+# Store created call ID here (will be set by create_call request)
+@call_id = call-1764745200000000000
 
-### Check Asterisk Version (via CLI)
-# @name asterisk_version
-GET {{asterisk_url}}/asterisk/info
-Authorization: Basic {{ari_user}} {{ari_pass}}
+### ============================================
+### SECTION 1: SYSTEM HEALTH CHECKS
+### ============================================
 
-### Check ARI Applications
-# @name ari_applications
+### --------------------------------------------
+### 1.1 Backend Health Check
+### --------------------------------------------
+# Expected: {"status":"healthy","asterisk":"connected"}
+GET {{backend_url}}/health
+
+### --------------------------------------------
+### 1.2 Backend System Info
+### --------------------------------------------
+# Expected: Service info, Asterisk config, health stats
+GET {{backend_url}}/system/info
+
+### --------------------------------------------
+### 1.3 Backend System State
+### --------------------------------------------
+# Expected: Health metrics + active calls list
+GET {{backend_url}}/system/state
+
+### --------------------------------------------
+### 1.4 Asterisk ARI Applications
+### --------------------------------------------
+# Expected: List of registered ARI apps (should include "telecom-engine")
 GET {{asterisk_url}}/applications
 Authorization: Basic {{ari_user}} {{ari_pass}}
 
-### Check PJSIP Endpoints (via ARI)
-# @name pjsip_endpoints
+### --------------------------------------------
+### 1.5 Asterisk PJSIP Endpoints
+### --------------------------------------------
+# Expected: List of SIP endpoints (100, 200, guest)
 GET {{asterisk_url}}/endpoints/PJSIP
 Authorization: Basic {{ari_user}} {{ari_pass}}
 
 ### --------------------------------------------
-### 2. CHECK BACKEND STATUS
+### 1.6 Asterisk Active Channels
 ### --------------------------------------------
+# Expected: Currently active call channels
+GET {{asterisk_url}}/channels
+Authorization: Basic {{ari_user}} {{ari_pass}}
 
-### Backend Health Check
-# @name backend_health
-GET {{backend_url}}/health
-
-### Backend System Info
-# @name backend_system_info
-GET {{backend_url}}/system/info
-
-### Backend Active Calls
-# @name backend_calls
-GET {{backend_url}}/calls
+### ============================================
+### SECTION 2: SIMULATED CALL LIFECYCLE
+### (No Asterisk required - tests engine logic)
+### ============================================
 
 ### --------------------------------------------
-### 3. CREATE A TEST CALL VIA BACKEND API
+### 2.1 Create Simulated Call
 ### --------------------------------------------
-
-### Create Call (Simulated via Backend)
-# @name create_call
+# Creates a call in simulation mode
+# SAVE THE CALL ID FROM RESPONSE FOR NEXT REQUESTS!
 POST {{backend_url}}/calls
 Content-Type: application/json
 
 {
-    "flow_id": "ivr_main",
-    "from": "test_caller",
-    "to": "100",
-    "context": {
-        "test_mode": true,
-        "source": "rest_client"
-    }
+    "from": "test_caller_123",
+    "to": "300"
 }
 
 ### --------------------------------------------
-### 4. ASTERISK CHANNEL OPERATIONS
+### 2.2 List All Calls (After Creation)
 ### --------------------------------------------
-
-### List Active Channels
-# @name active_channels
-GET {{asterisk_url}}/channels
-Authorization: Basic {{ari_user}} {{ari_pass}}
+# Expected: Should show the simulated call with state "created"
+GET {{backend_url}}/calls
 
 ### --------------------------------------------
-### 5. ENDPOINT DETAILS
+### 2.3 Get Specific Call Details
 ### --------------------------------------------
-
-### Get Specific Endpoint (if exists)
-# @name endpoint_100
-GET {{asterisk_url}}/endpoints/PJSIP/100
-Authorization: Basic {{ari_user}} {{ari_pass}}
+# Replace {call_id} with actual ID from 2.1
+GET {{backend_url}}/calls/{{call_id}}
 
 ### --------------------------------------------
-### 6. MONITORING
+### 2.4 Answer the Simulated Call
 ### --------------------------------------------
-
-### Get Asterisk Status
-# @name asterisk_status
-GET {{asterisk_url}}/asterisk/variable?variable=ASTVERSION
-Authorization: Basic {{ari_user}} {{ari_pass}}
+# This starts the IVR flow (plays hello-world, waits for DTMF)
+POST {{backend_url}}/calls/{{call_id}}/answer
 
 ### --------------------------------------------
-### 7. TEST FLOWS
+### 2.5 Check Call State After Answer
 ### --------------------------------------------
+# Should show state: "answered", "prompting", or "waiting_input"
+GET {{backend_url}}/calls/{{call_id}}
 
-### List Available Flows in Backend
-# @name list_flows
-GET {{backend_url}}/flows
-
-### Create OTP Call
-# @name create_otp_call
-POST {{backend_url}}/generate-otp
+### --------------------------------------------
+### 2.6 Send DTMF Digit "1" (Routes to Sales)
+### --------------------------------------------
+# Send while call is in "waiting_input" state
+POST {{backend_url}}/calls/{{call_id}}/dtmf
 Content-Type: application/json
 
 {
-    "phone": "+251911223344"
+    "digit": "1"
 }
 
-### Verify OTP
-# @name verify_otp
-POST {{backend_url}}/verify-otp
+### --------------------------------------------
+### 2.7 Send DTMF Digit "2" (Routes to Support)
+### --------------------------------------------
+POST {{backend_url}}/calls/{{call_id}}/dtmf
 Content-Type: application/json
 
 {
-    "phone": "+251911223344",
-    "code": "123456"
+    "digit": "2"
 }
 
+### --------------------------------------------
+### 2.8 Send DTMF Digit "9" (Routes to Operator)
+### --------------------------------------------
+POST {{backend_url}}/calls/{{call_id}}/dtmf
+Content-Type: application/json
+
+{
+    "digit": "9"
+}
+
+### --------------------------------------------
+### 2.9 Send Invalid DTMF Digit
+### --------------------------------------------
+POST {{backend_url}}/calls/{{call_id}}/dtmf
+Content-Type: application/json
+
+{
+    "digit": "5"
+}
+
+### --------------------------------------------
+### 2.10 Hangup the Call
+### --------------------------------------------
+POST {{backend_url}}/calls/{{call_id}}/hangup
+
+### --------------------------------------------
+### 2.11 Verify Call is Removed (after ~20 seconds)
+### --------------------------------------------
+GET {{backend_url}}/calls/{{call_id}}
+
 ### ============================================
-### SIP TEST COMMANDS (Run in terminal)
+### SECTION 3: MULTIPLE SIMULTANEOUS CALLS TEST
 ### ============================================
 
-# Test 1: SIP Options Ping
-# sip-options -t udp -u 100 localhost:5060
+### --------------------------------------------
+### 3.1 Create First Call
+### --------------------------------------------
+POST {{backend_url}}/calls
+Content-Type: application/json
 
-# Test 2: SIPp Unauthenticated Call (to guest endpoint)
+{
+    "from": "caller_A",
+    "to": "100"
+}
+
+### --------------------------------------------
+### 3.2 Create Second Call
+### --------------------------------------------
+POST {{backend_url}}/calls
+Content-Type: application/json
+
+{
+    "from": "caller_B",
+    "to": "200"
+}
+
+### --------------------------------------------
+### 3.3 Create Third Call
+### --------------------------------------------
+POST {{backend_url}}/calls
+Content-Type: application/json
+
+{
+    "from": "caller_C",
+    "to": "300"
+}
+
+### --------------------------------------------
+### 3.4 List All Active Calls
+### --------------------------------------------
+# Expected: 3 calls with different states
+GET {{backend_url}}/calls
+
+### --------------------------------------------
+### 3.5 Get Health Stats (Should Show 3 Active Calls)
+### --------------------------------------------
+GET {{backend_url}}/system/state
+
+### ============================================
+### SECTION 4: ERROR HANDLING TESTS
+### ============================================
+
+### --------------------------------------------
+### 4.1 Get Non-Existent Call
+### --------------------------------------------
+# Expected: 404 Not Found
+GET {{backend_url}}/calls/non-existent-call-id
+
+### --------------------------------------------
+### 4.2 Send DTMF to Non-Existent Call
+### --------------------------------------------
+# Expected: 400 Bad Request
+POST {{backend_url}}/calls/non-existent-call-id/dtmf
+Content-Type: application/json
+
+{
+    "digit": "1"
+}
+
+### --------------------------------------------
+### 4.3 Answer Non-Existent Call
+### --------------------------------------------
+# Expected: 400 Bad Request
+POST {{backend_url}}/calls/non-existent-call-id/answer
+
+### --------------------------------------------
+### 4.4 Hangup Non-Existent Call
+### --------------------------------------------
+# Expected: 404 Not Found
+POST {{backend_url}}/calls/non-existent-call-id/hangup
+
+### --------------------------------------------
+### 4.5 Send DTMF with Missing Digit Field
+### --------------------------------------------
+POST {{backend_url}}/calls/{{call_id}}/dtmf
+Content-Type: application/json
+
+{
+    "wrong_field": "1"
+}
+
+### --------------------------------------------
+### 4.6 Create Call with Empty Body
+### --------------------------------------------
+POST {{backend_url}}/calls
+Content-Type: application/json
+
+{}
+
+### ============================================
+### SECTION 5: REAL ASTERISK CALL TESTS
+### (Requires Asterisk running and SIPp)
+### ============================================
+### 
+### These tests trigger REAL SIP calls that go through Asterisk
+### and are handled by the Go backend via ARI.
+### 
+### Run these commands in TERMINAL, not in REST client:
+### 
+
+# --------------------------------------------
+# 5.1 Real SIP Call to Extension 100 (Echo Test)
+# --------------------------------------------
 # sipp -sn uac 127.0.0.1:5060 -m 1 -s 100 -aa
 
-# Test 3: SIPp Authenticated Call
-# sipp -sf sipp_auth.xml 127.0.0.1:5060 -s 100 -m 1 -aa -auth_uri sip:127.0.0.1:5060 -auth_username 100 -auth_password password123
-
-# Test 4: Call to ARI extension (300)
+# --------------------------------------------
+# 5.2 Real SIP Call to Extension 300 (Go Backend IVR)
+# --------------------------------------------
 # sipp -sn uac 127.0.0.1:5060 -m 1 -s 300 -aa
 
+# --------------------------------------------
+# 5.3 Real SIP Call with DTMF Digit "1"
+# --------------------------------------------
+# sipp -sn uac 127.0.0.1:5060 -m 1 -s 300 -key 1 -d 2000 -aa
+
+# --------------------------------------------
+# 5.4 Real SIP Call with Multiple DTMF Digits
+# --------------------------------------------
+# sipp -sn uac 127.0.0.1:5060 -m 1 -s 300 -key "12" -d 2000 -aa
+
+# --------------------------------------------
+# 5.5 Authenticated SIP Call (Extension 100 with password)
+# --------------------------------------------
+# sipp -sf sipp_auth.xml 127.0.0.1:5060 -s 100 -m 1 -aa \
+#   -auth_uri sip:127.0.0.1:5060 \
+#   -auth_username 100 \
+#   -auth_password password123
+
+### ============================================
+### SECTION 6: MONITORING & STREAMING TESTS
+### ============================================
+
+### --------------------------------------------
+### 6.1 Connect to SSE Event Stream
+### --------------------------------------------
+# This is a streaming endpoint - use curl in terminal:
+# curl -N http://localhost:8081/events/stream
+# 
+# Keep this running in one terminal while making calls in another!
+# You'll see real-time events like:
+# - call_created
+# - answer
+# - play_prompt
+# - await_dtmf
+# - dtmf_received
+# - hangup
+
+### --------------------------------------------
+### 6.2 Check Backend Health During Load
+### --------------------------------------------
+GET {{backend_url}}/health
+
+### --------------------------------------------
+### 6.3 Get Full System State (Health + Calls)
+### --------------------------------------------
+GET {{backend_url}}/system/state
+
+### ============================================
+### SECTION 7: COMPLETE END-TO-END TEST FLOW
+### ============================================
+###
+### Run these requests in order for a full test:
+###
+### 1. Check health: GET /health
+### 2. Create call: POST /calls
+### 3. Verify creation: GET /calls/{id}
+### 4. Answer call: POST /calls/{id}/answer
+### 5. Send DTMF: POST /calls/{id}/dtmf {"digit": "1"}
+### 6. Check final state: GET /calls/{id}
+### 7. Hangup: POST /calls/{id}/hangup
+### 8. Verify cleanup: GET /calls (call should be gone)
+###
+### ============================================
+
+### --------------------------------------------
+### 7.1 Step 1: Health Check
+### --------------------------------------------
+GET {{backend_url}}/health
+
+### --------------------------------------------
+### 7.2 Step 2: Create Call (Save the ID!)
+### --------------------------------------------
+POST {{backend_url}}/calls
+Content-Type: application/json
+
+{
+    "from": "e2e_test_caller",
+    "to": "300"
+}
+
+### --------------------------------------------
+### 7.3 Step 3: Verify Call Created
+### --------------------------------------------
+GET {{backend_url}}/calls/{{call_id}}
+
+### --------------------------------------------
+### 7.4 Step 4: Answer Call
+### --------------------------------------------
+POST {{backend_url}}/calls/{{call_id}}/answer
+
+### --------------------------------------------
+### 7.5 Step 5: Send DTMF
+### --------------------------------------------
+POST {{backend_url}}/calls/{{call_id}}/dtmf
+Content-Type: application/json
+
+{
+    "digit": "1"
+}
+
+### --------------------------------------------
+### 7.6 Step 6: Check Final State
+### --------------------------------------------
+GET {{backend_url}}/calls/{{call_id}}
+
+### --------------------------------------------
+### 7.7 Step 7: Hangup
+### --------------------------------------------
+POST {{backend_url}}/calls/{{call_id}}/hangup
+
+### --------------------------------------------
+### 7.8 Step 8: Verify Cleanup
+### --------------------------------------------
+GET {{backend_url}}/calls
+
+### ============================================
+### SECTION 8: PERFORMANCE & STRESS TESTS
+### ============================================
+
+### --------------------------------------------
+### 8.1 Create 10 Calls Rapidly
+### --------------------------------------------
+# Run this request 10 times quickly to test concurrency
+
+POST {{backend_url}}/calls
+Content-Type: application/json
+
+{
+    "from": "load_test_{{$randomInt}}",
+    "to": "300"
+}
+
+### --------------------------------------------
+### 8.2 Check System Under Load
+### --------------------------------------------
+GET {{backend_url}}/system/state
+
+### --------------------------------------------
+### 8.3 Cleanup All Calls
+### --------------------------------------------
+# List all calls and hang up each one
+GET {{backend_url}}/calls
+
+### ============================================
+### QUICK REFERENCE: ALL ENDPOINTS SUMMARY
+### ============================================
+###
+### GET    /health                    - Health check
+### GET    /system/info               - System information
+### GET    /system/state              - Health + active calls
+### GET    /calls                     - List all calls
+### POST   /calls                     - Create simulated call
+### GET    /calls/{id}                - Get call details
+### POST   /calls/{id}/answer         - Answer a call
+### POST   /calls/{id}/dtmf           - Send DTMF digit
+### POST   /calls/{id}/hangup         - Hang up a call
+### GET    /events/stream             - SSE real-time events
+###
+### ============================================
+### TERMINAL COMMANDS CHEAT SHEET
+### ============================================
+###
+### # Watch SSE events in real-time:
+### curl -N http://localhost:8081/events/stream
+###
+### # Make a real SIP call:
+### sipp -sn uac 127.0.0.1:5060 -m 1 -s 300 -aa
+###
+### # Check Asterisk CLI:
+### docker exec -it asterisk-lab asterisk -rvvv
+###
+### # View backend logs:
+### cd asterix-call-training-lab/backend && PORT=8081 ./asterix-engine
+###
 ### ============================================

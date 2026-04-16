@@ -1,0 +1,324 @@
+:root {
+  --bg: #f5efe5;
+  --panel: #ffffff;
+  --panel-soft: #f8f3ec;
+  --line: #dfd5c8;
+  --text: #171411;
+  --muted: #786c60;
+  --accent: #2f6fed;
+  --danger: #cb4d44;
+  --shadow: 0 28px 70px rgba(45, 30, 12, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background:
+    radial-gradient(circle at top, rgba(255, 255, 255, 0.72), transparent 38%),
+    linear-gradient(180deg, #f7f1e9 0%, #efe4d5 100%);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  font-family: "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 18px 32px;
+}
+
+.phoneSection,
+.simulationPanel {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(223, 213, 200, 0.9);
+  border-radius: 32px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(14px);
+}
+
+.phoneSection {
+  padding: 18px;
+}
+
+.phoneStage {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.canvasShell,
+.phoneUi,
+.callTab,
+.eventCard,
+.emptyState {
+  border-radius: 28px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.canvasShell {
+  min-height: 700px;
+  overflow: hidden;
+}
+
+.canvasShell canvas {
+  display: block;
+}
+
+.phoneUi {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.statusBar,
+.statusRow,
+.eventMeta,
+.simulationHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.statusBar,
+.stateLabel,
+.subtle,
+.statusRow,
+.simulationHeader span,
+.callTab span,
+.eventTags span,
+.smallLabel {
+  color: var(--muted);
+}
+
+.statusBar,
+.smallLabel,
+.stateLabel {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.78rem;
+}
+
+.callerBlock {
+  text-align: center;
+  padding: 18px 0 8px;
+}
+
+.callerBlock h1 {
+  margin: 10px 0 8px;
+  font-size: clamp(2.2rem, 6vw, 4rem);
+  line-height: 0.95;
+}
+
+.subtle {
+  margin: 0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.numberField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.numberField span {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.numberField input {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--panel-soft);
+  color: var(--text);
+}
+
+.primaryActions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.primaryActions button,
+.digitKey,
+.callTab {
+  border: 1px solid var(--line);
+}
+
+.primaryActions button {
+  min-height: 56px;
+  border-radius: 18px;
+  background: var(--panel-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.primaryActions .danger {
+  color: var(--danger);
+}
+
+.primaryActions button:disabled,
+.digitKey:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.digitKey {
+  min-height: 78px;
+  border-radius: 22px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.statusRow {
+  padding-top: 6px;
+  font-size: 0.92rem;
+}
+
+.simulationPanel {
+  margin-top: 18px;
+  padding: 20px;
+}
+
+.simulationHeader h2 {
+  margin: 4px 0 0;
+  font-size: 1.5rem;
+}
+
+.smallLabel {
+  margin: 0;
+}
+
+.callTabs {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 16px 0 6px;
+}
+
+.callTab {
+  min-width: 180px;
+  padding: 14px 16px;
+  text-align: left;
+  background: var(--panel-soft);
+}
+
+.callTab strong,
+.callTab span {
+  display: block;
+}
+
+.callTab.active {
+  border-color: rgba(47, 111, 237, 0.38);
+  background: #eef4ff;
+}
+
+.eventList {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.eventCard,
+.emptyState {
+  padding: 16px 18px;
+}
+
+.eventCard p {
+  margin: 10px 0 0;
+  line-height: 1.5;
+}
+
+.eventTags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.eventTags span {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+}
+
+.emptyState {
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .phoneStage {
+    grid-template-columns: 1fr;
+  }
+
+  .canvasShell {
+    min-height: 420px;
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 16px 12px 24px;
+  }
+
+  .phoneSection,
+  .simulationPanel,
+  .canvasShell,
+  .phoneUi,
+  .callTab,
+  .eventCard,
+  .emptyState {
+    border-radius: 24px;
+  }
+
+  .phoneUi {
+    padding: 16px;
+  }
+
+  .primaryActions {
+    grid-template-columns: 1fr;
+  }
+
+  .digitKey {
+    min-height: 68px;
+  }
+
+  .statusBar,
+  .statusRow,
+  .simulationHeader,
+  .eventMeta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
