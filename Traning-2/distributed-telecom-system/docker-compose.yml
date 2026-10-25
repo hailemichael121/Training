@@ -1,0 +1,145 @@
+# Traning-2/distributed-telecom-system/docker-compose.yml
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: telecom-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres123}
+      POSTGRES_DB: ${DB_NAME:-telecom_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - telecom-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: telecom-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - telecom-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  asterisk:
+    build: ./asterisk
+    container_name: telecom-asterisk
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "10000-10100:10000-10100/udp"
+      - "8088:8088"
+      - "5038:5038"
+    volumes:
+      - ./asterisk/config:/etc/asterisk
+      - ./asterisk/sounds:/var/lib/asterisk/sounds
+      - asterisk_logs:/var/log/asterisk
+      - asterisk_spool:/var/spool/asterisk
+    environment:
+      - ASTERISK_USER=asterisk
+      - ASTERISK_GROUP=asterisk
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - telecom-network
+    command: >
+      sh -c "
+      mkdir -p /var/run/asterisk /var/spool/asterisk /var/log/asterisk &&
+      chown -R asterisk:asterisk /var/run/asterisk /var/spool/asterisk /var/log/asterisk &&
+      asterisk -f
+      "
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: telecom-backend
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+    environment:
+      - PORT=8080
+      - ENVIRONMENT=production
+      - ASTERISK_URL=http://asterisk:8088/ari
+      - ASTERISK_USER=${ARI_USER:-admin}
+      - ASTERISK_PASSWORD=${ARI_PASSWORD:-asterisk123}
+      - ASTERISK_APP=telecom-engine
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-postgres123}
+      - DB_NAME=${DB_NAME:-telecom_db}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - JWT_SECRET=${JWT_SECRET:-super-secret-key-change-in-production}
+      - METRICS_ENABLED=true
+      - METRICS_PORT=9090
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      asterisk:
+        condition: service_started
+    networks:
+      - telecom-network
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: telecom-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=http://localhost:8080
+      - NEXT_PUBLIC_WS_URL=ws://localhost:8080
+      - NEXT_PUBLIC_POLL_INTERVAL=3000
+    depends_on:
+      - backend
+    networks:
+      - telecom-network
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    container_name: telecom-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/ssl:/etc/nginx/ssl
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - telecom-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  asterisk_logs:
+  asterisk_spool:
+
+networks:
+  telecom-network:
+    driver: bridge
